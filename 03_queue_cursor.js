@@ -216,8 +216,29 @@
     }
   }
 
+// ===== キュー満杯判定＆受付ブロック =====
+  function isQueueFull() {
+    return ENABLE_DELAY_QUEUE && getPendingQueueCount() >= QUEUE_MAX_SIZE;
+  }
+
+  function rejectIfQueueFull(actionLabel = "操作") {
+    if (!isQueueFull()) return false;
+    shakeCursorQueueBadge();
+    showToast(
+      `🚫 キュー満杯(${QUEUE_MAX_SIZE}/${QUEUE_MAX_SIZE})：空きが出るまで${actionLabel}を受け付けません`,
+      "#b91c1c",
+      2000
+    );
+    return true;
+  }
+
   function enqueueLikeBookmark(item) {
+    if (isQueueFull()) {
+      shakeCursorQueueBadge();
+      return false;
+    }
     actionQueue.push(item);
     updateStatusBadges();
     startQueueWorker();
+    return true;
   }

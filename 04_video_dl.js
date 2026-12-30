@@ -112,7 +112,7 @@
           !getSelfLimitStatus("bookmark").limited;
 
         if (wantLike || wantBookmark) {
-          if (ENABLE_DELAY_QUEUE && getPendingQueueCount() < QUEUE_MAX_SIZE) {
+          if (ENABLE_DELAY_QUEUE) {
             enqueueLikeBookmark({
               article,
               btn,

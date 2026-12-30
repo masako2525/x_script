@@ -571,6 +571,7 @@
   // ===== 単発フォローキー（f） =====
   async function runFollowOnlyAction(article) {
     if (isActionRunning) return;
+    if (rejectIfQueueFull("フォロー")) return;
     const adKind = syncAdState(article);
     if (AD_BLOCK_ACTION && adKind) {
       showToast("🚫 広告ポストのためフォローをブロックしました", "#7f1d1d", 2500);
@@ -628,14 +629,8 @@
 
     const dlMode = isVideoDlMode();
 
-    // 通常TL＋遅延キューON時、キューが満杯なら少し待つよう案内（DOM消失防止）
-    if (!dlMode && ENABLE_DELAY_QUEUE && getPendingQueueCount() >= QUEUE_MAX_SIZE) {
-      shakeCursorQueueBadge();
-      showToast(
-        `⏳ キューが満杯(${QUEUE_MAX_SIZE}件)です。1〜2秒待ってから押してください`,
-        "#c2410c",
-        2200
-      );
+    // キュー満杯時は通常TL・動画DLモード問わず操作を受け付けない
+    if (rejectIfQueueFull(dlMode ? "動画DL" : "操作")) {
       return;
     }
 
@@ -681,16 +676,27 @@
         );
 
         if (ENABLE_DELAY_QUEUE && (wantLike || wantBookmark)) {
-          btn.dataset.queued = "1";
-          btn.textContent = done.length > 0 ? `⏳ ${done.join("")}` : "⏳ 待機";
-          btn.style.background = "#c2410c";
-          enqueueLikeBookmark({
+          const accepted = enqueueLikeBookmark({
             article,
             btn,
             wantLike,
             wantBookmark,
             done,
           });
+          if (accepted) {
+            btn.dataset.queued = "1";
+            btn.textContent = done.length > 0 ? `⏳ ${done.join("")}` : "⏳ 待機";
+            btn.style.background = "#c2410c";
+          } else {
+            if (done.length > 0) {
+              btn.textContent = `✓ ${done.join("")}`;
+              btn.style.background = "#15803d";
+            } else {
+              btn.dataset.done = "0";
+              applyIdleButtonStyle(btn, article);
+            }
+            haltAutoNext = true;
+          }
         } else {
           const subDone = await executeLikeAndBookmark(article, {
             wantLike,
